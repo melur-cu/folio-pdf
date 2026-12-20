@@ -1,6 +1,7 @@
 // Folio PDF: every operation runs in this tab. No network requests are made (and the
 // extension's content security policy blocks them anyway).
 import * as pdfjsLib from "./lib/pdfjs/pdf.min.js";
+import * as Errors from "./errors.js";
 
 const {
   PDFDocument, StandardFonts, rgb, degrees,
@@ -1492,6 +1493,7 @@ function fileCard(f, i) {
         } else {
           f.error = "Couldn't read this PDF";
           console.warn(e);
+          Errors.record(e, { tool: S.tool?.id, kind: "preview" });
         }
       }
       if (gen === S.gen) { refreshCard(f); renderPanel(); }
@@ -1744,7 +1746,10 @@ function renderPanel() {
       el("div", { class: "bar" }, el("span", { style: `width:${pct}%` })),
       el("p", {}, S.progress.label)));
   }
-  if (S.error) panel.append(el("p", { class: "message error", role: "alert" }, S.error));
+  if (S.error) {
+    panel.append(el("p", { class: "message error", role: "alert" }, S.error,
+      S.errorReportable ? el("button", { class: "link-btn", type: "button", onclick: () => openReportDialog() }, " Report this problem") : null));
+  }
 
   if (focusedKey) {
     const again = panel.querySelector(`[data-key="${focusedKey}"]`) || panel.querySelector(`#${CSS.escape(focusedKey)}`);
@@ -1934,6 +1939,7 @@ async function run() {
   const gen = S.gen;
   S.busy = true;
   S.error = null;
+  S.errorReportable = false;
   S.progress = { done: 0, total: 1, label: "Starting" };
   renderSheet();
   renderPanel();
@@ -1964,8 +1970,12 @@ async function run() {
     }
   } catch (e) {
     if (gen !== S.gen) return;
-    if (!(e instanceof UserError)) console.error(e);
-    S.error = e instanceof UserError ? e.message : `Something went wrong: ${e.message || e}. The file may use a PDF feature this tool doesn't support yet.`;
+    S.errorReportable = !(e instanceof UserError);
+    if (S.errorReportable) {
+      console.error(e);
+      Errors.record(e, { tool: tool.id, kind: "tool" });
+    }
+    S.error = e instanceof UserError ? e.message : `Something went wrong: ${Errors.redact(e.message || e)}. The file may use a PDF feature this tool doesn't support yet.`;
   } finally {
     if (gen === S.gen) {
       S.busy = false;
@@ -2052,8 +2062,57 @@ window.addEventListener("drop", (e) => {
   if (S.tool && !S.busy) addFiles(e.dataTransfer.files);
 });
 
+/* =========================================================================
+   Error reporting (local log + user-initiated GitHub issue)
+   ========================================================================= */
+
+Errors.setSensitiveProvider(() => S.files.map((f) => f.name));
+window.addEventListener("error", (e) => Errors.record(e.error || e.message, { tool: S.tool?.id, kind: "uncaught" }));
+window.addEventListener("unhandledrejection", (e) => Errors.record(e.reason, { tool: S.tool?.id, kind: "unhandled" }));
+
+function openReportDialog() {
+  $("#report-dialog")?.remove();
+  const entries = Errors.getEntries();
+  const ctx = () => ({ tool: S.tool?.name, fileCount: S.files.length, note: note.value.trim() || undefined });
+  const note = el("textarea", { id: "report-note", rows: "3", placeholder: "For example: merging 3 scanned PDFs from my phone" });
+  const preview = el("textarea", { id: "report-body", rows: "12", readonly: true, spellcheck: "false" });
+  const latest = entries[entries.length - 1];
+  const title = latest ? `${S.tool?.name || latest.tool || "Folio"}: ${latest.message}`.slice(0, 90) : "Problem report";
+  const open = el("a", { class: "btn primary", target: "_blank", rel: "noopener noreferrer", id: "report-open" }, "Open GitHub issue");
+  const copyBtn = el("button", { class: "btn", type: "button", onclick: async () => {
+    try { await navigator.clipboard.writeText(preview.value); copyBtn.textContent = "Copied"; }
+    catch (e) { preview.select(); document.execCommand("copy"); copyBtn.textContent = "Copied"; }
+    setTimeout(() => (copyBtn.textContent = "Copy report"), 1600);
+  } }, "Copy report");
+  const refresh = () => {
+    preview.value = Errors.buildReport(ctx());
+    open.href = Errors.issueUrl(title, preview.value);
+  };
+  note.addEventListener("input", refresh);
+  const dialog = el("dialog", { id: "report-dialog", class: "report", "aria-labelledby": "report-title" },
+    el("h2", { id: "report-title" }, "Report a problem"),
+    el("p", { class: "report-lead" },
+      "This opens a pre-filled issue on GitHub. Nothing is sent until you submit it there, and the report never includes file names or file contents."),
+    entries.length ? null : el("p", { class: "message note" }, "No errors have been recorded, but you can still describe what went wrong."),
+    el("label", { for: "report-note" }, "What were you doing? (optional)"), note,
+    el("label", { for: "report-body" }, "What will be in the report"), preview,
+    el("div", { class: "report-actions" },
+      open, copyBtn,
+      entries.length ? el("button", { class: "btn quiet", type: "button", onclick: () => { Errors.clearLog(); dialog.close(); } }, "Clear error log") : null,
+      el("button", { class: "btn quiet", type: "button", onclick: () => dialog.close() }, "Close")));
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  refresh();
+  dialog.showModal();
+  note.focus();
+}
+
+$("#report-link").addEventListener("click", () => openReportDialog());
+$("#footer-version").textContent = `Version ${Errors.VERSION}`;
+$("#source-link").href = Errors.REPO_URL;
+
 window.addEventListener("hashchange", route);
 route();
 
 // Exposed for automated tests only.
-window.__folio = { S, TOOLS, parseRanges, addFiles };
+window.__folio = { S, TOOLS, parseRanges, addFiles, Errors, openReportDialog };

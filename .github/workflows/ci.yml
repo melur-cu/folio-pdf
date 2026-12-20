@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Build, lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check bundled libraries match package.json
+        run: npm run verify:vendor
+
+      - name: Build Chrome and Firefox packages
+        run: npm run build
+
+      - name: Validate Firefox add-on (Mozilla linter)
+        run: npx web-ext lint --source-dir dist/firefox --self-hosted
+
+      - name: Install Chromium for end-to-end tests
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests (every tool, real browser)
+        run: npm run test:ci
+
+      - name: Upload test output on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-output
+          path: tests/.output/
+          retention-days: 7
+
+      - name: Upload extension packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: folio-pdf-packages
+          path: |
+            dist/folio-pdf-chrome.zip
+            dist/folio-pdf-firefox.xpi
+          retention-days: 14

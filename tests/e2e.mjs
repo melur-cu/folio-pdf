@@ -72,7 +72,8 @@ async function main() {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "folio-")), {
-    executablePath: process.env.CHROME_PATH || undefined,
+    // Extensions need full Chromium ("chromium" channel), not Playwright's headless shell.
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chromium" }),
     headless: true,
     acceptDownloads: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, "--no-sandbox"],
@@ -197,7 +198,24 @@ async function main() {
     check("unlock", !(await isEncrypted(un)) && (await pdfText(un, 1)).includes("Appendix 1"));
   });
 
-  check("no page errors", errors.length === 0, errors.join("; "));
+  await step("error report", async () => {
+    const p = await tool("merge", ["report.pdf"]);
+    await p.waitForSelector(".card canvas");
+    await p.evaluate(() => setTimeout(() => { throw new Error("folio-test-error while reading report.pdf from /home/alice/Documents/report.pdf"); }));
+    await p.waitForTimeout(300);
+    await p.click("#report-link");
+    await p.fill("#report-note", "merging two files");
+    const body = await p.inputValue("#report-body");
+    const href = await p.getAttribute("#report-open", "href");
+    const version = JSON.parse(readFileSync(join(EXT, "manifest.json"), "utf8")).version;
+    check("error report: captures error and context", body.includes("folio-test-error") && body.includes(`Folio PDF: ${version}`) && body.includes("merging two files") && body.includes("Merge PDF"));
+    check("error report: hides file names and paths", !/report\.pdf|\/home\/alice|alice/.test(body), body.split("\n").find((l) => l.includes("folio-test")));
+    check("error report: opens a GitHub issue, sends nothing itself", href.startsWith("https://github.com/melur-cu/folio-pdf/issues/new?") && decodeURIComponent(href).includes("folio-test-error"));
+    await p.close();
+  });
+
+  const unexpected = errors.filter((e) => !e.includes("folio-test-error"));
+  check("no page errors", unexpected.length === 0, unexpected.join("; "));
   await ctx.close();
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);

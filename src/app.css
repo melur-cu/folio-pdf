@@ -469,6 +469,35 @@ main { padding: 0 clamp(16px, 4vw, 48px) 64px; outline: none; }
 
 .sel-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 
+/* ---------- Footer & report dialog ---------- */
+.footer {
+  display: flex; gap: 18px; flex-wrap: wrap; align-items: center;
+  max-width: 1240px; margin: 0 auto;
+  padding: 18px clamp(16px, 4vw, 48px) 32px;
+  font-size: var(--step--1); color: var(--pencil);
+  border-top: 1px solid var(--rule);
+}
+.footer a, .link-btn { color: var(--ink); font-weight: 600; }
+.link-btn { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
+.message .link-btn { margin-left: 4px; color: inherit; }
+dialog.report {
+  width: min(640px, calc(100vw - 32px));
+  border: 0; border-radius: 8px; padding: 24px;
+  box-shadow: 0 24px 60px -20px rgba(26, 39, 131, 0.5);
+  color: var(--graphite);
+}
+dialog.report::backdrop { background: rgba(31, 35, 43, 0.45); }
+dialog.report h2 { font-size: var(--step-2); font-weight: 800; letter-spacing: -0.02em; }
+.report-lead { color: var(--pencil); margin: 6px 0 16px; max-width: 60ch; }
+dialog.report label { display: block; font-weight: 600; font-size: var(--step--1); margin: 12px 0 6px; }
+dialog.report textarea {
+  width: 100%; font: inherit; font-size: var(--step--1); line-height: 1.45;
+  padding: 8px 10px; border: 1.5px solid var(--rule); border-radius: 6px; resize: vertical;
+}
+dialog.report textarea[readonly] { background: #f4f5f8; color: var(--pencil); }
+dialog.report textarea:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 3px var(--ink-wash); }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
 @media (max-width: 560px) {
   .sheet { padding: 18px; }
   .files { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }

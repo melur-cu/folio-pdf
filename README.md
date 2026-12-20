@@ -4,6 +4,8 @@
 
 <p align="center">PDF tools that run entirely in your browser. Nothing is uploaded.<br>For Chrome, Edge, Brave and Firefox.</p>
 
+<p align="center"><a href="https://github.com/melur-cu/folio-pdf/actions/workflows/ci.yml"><img src="https://github.com/melur-cu/folio-pdf/actions/workflows/ci.yml/badge.svg" alt="CI"></a></p>
+
 ![Folio PDF home screen](docs/screenshot-home.png)
 
 Folio is a browser extension with 14 everyday PDF tools: merge, split, compress, OCR and more. All processing happens inside the extension tab using WebAssembly and JavaScript. There is no server. The extension's content security policy blocks every outside connection, so files cannot leave your computer, and everything keeps working offline.
@@ -85,15 +87,49 @@ npm test
 ## Tests
 
 ```bash
-npx playwright install chromium   # once, or set CHROME_PATH to an installed Chrome
+npx playwright install chromium   # once
 npm test
 ```
+
+Branded Google Chrome no longer loads unpacked extensions from the command line, so the tests use Playwright's Chromium. To use another Chromium-based build, set `CHROME_PATH`.
 
 The test builds the Chrome extension, loads it into Chrome, runs every tool through the real interface and checks each downloaded file: page counts, page text, rotation and encryption. It generates its own sample PDFs, then chains tools together: pages to images, images to a "scanned" PDF, OCR on that scan, and protect followed by unlock.
 
 ```bash
 npm run lint:firefox   # Mozilla's add-on validator
 ```
+
+## Reporting problems
+
+If a tool fails unexpectedly, the error message has a **Report this problem** button. A **Report a problem** link is also at the bottom of every page.
+
+The report shows exactly what will be shared before anything happens: the Folio version, browser and operating system, which tool was open, the error and a short code trace. File names, folder paths and file contents are removed. Clicking **Open GitHub issue** opens a pre-filled issue in a new tab, and nothing is sent unless you submit it there. Folio itself never makes network requests, and its security policy blocks them.
+
+Errors are kept in a small local log (the last 20) so a report can include earlier failures. **Clear error log** in the report window empties it.
+
+## CI/CD
+
+| Workflow | When | What it does |
+|---|---|---|
+| [CI](.github/workflows/ci.yml) | Every push to `main` and every pull request | Checks bundled libraries match `package.json`, builds both packages, runs Mozilla's add-on linter, runs the end-to-end tests in Chromium, and uploads the built `.zip` and `.xpi` as artifacts |
+| [Release](.github/workflows/release.yml) | Pushing a tag like `v1.3.0` | Runs CI, checks the tag matches `package.json`, builds, and publishes a GitHub release with both packages attached |
+| [Dependabot](.github/dependabot.yml) | Weekly | Opens pull requests for library and action updates. A library bump fails CI until `npm run vendor` is run and `src/lib` is committed, so new library code is never shipped untested |
+
+### Making a release
+
+```bash
+npm version 1.3.1 --no-git-tag-version   # or edit "version" in package.json
+git commit -am "Release 1.3.1"
+git tag v1.3.1
+git push origin main v1.3.1
+```
+
+### Optional: publish to the stores automatically
+
+The release workflow has two steps that stay off until you add repository secrets (Settings → Secrets and variables → Actions):
+
+- **Firefox signing:** add `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (from addons.mozilla.org → Developer Hub → Manage API Keys). Each release then also includes a Mozilla-signed `folio-pdf-firefox-signed.xpi` that installs permanently in regular Firefox.
+- **Chrome Web Store:** add `CWS_EXTENSION_ID`, `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` and `CWS_REFRESH_TOKEN`. The extension must already exist in the Chrome Web Store dashboard, because the first upload is manual; after that, each release uploads the new version.
 
 ## How it works
 

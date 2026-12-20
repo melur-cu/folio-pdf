@@ -1,0 +1,83 @@
+name: Release
+
+# Push a tag like v1.3.0 (matching "version" in package.json) to publish a release.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Publish release
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      # Exposed at job level so the optional steps below can test whether they're set.
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+      CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+      CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+      CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+      CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check tag matches package.json version
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION. Update package.json or retag."
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run build
+
+      # Optional: sign the Firefox add-on with Mozilla (unlisted, self-distributed).
+      # Activates when the AMO_JWT_ISSUER and AMO_JWT_SECRET repository secrets are set.
+      - name: Sign Firefox add-on
+        id: sign
+        if: ${{ env.AMO_JWT_ISSUER != '' }}
+        run: |
+          npx web-ext sign --channel unlisted \
+            --source-dir dist/firefox --artifacts-dir dist/signed \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          SIGNED="$(ls dist/signed/*.xpi | head -1)"
+          cp "$SIGNED" dist/folio-pdf-firefox-signed.xpi
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILES="dist/folio-pdf-chrome.zip dist/folio-pdf-firefox.xpi"
+          if [ -f dist/folio-pdf-firefox-signed.xpi ]; then FILES="$FILES dist/folio-pdf-firefox-signed.xpi"; fi
+          gh release create "$GITHUB_REF_NAME" $FILES \
+            --title "Folio PDF $GITHUB_REF_NAME" \
+            --generate-notes
+
+      # Optional: upload to the Chrome Web Store. The item must already exist in the
+      # developer dashboard (the first upload is manual). Activates when CWS_EXTENSION_ID,
+      # CWS_CLIENT_ID, CWS_CLIENT_SECRET and CWS_REFRESH_TOKEN secrets are set.
+      - name: Upload to Chrome Web Store
+        if: ${{ env.CWS_EXTENSION_ID != '' }}
+        run: |
+          npx --yes chrome-webstore-upload-cli@4 upload \
+            --source dist/folio-pdf-chrome.zip \
+            --extension-id "$CWS_EXTENSION_ID" \
+            --client-id "$CWS_CLIENT_ID" \
+            --client-secret "$CWS_CLIENT_SECRET" \
+            --refresh-token "$CWS_REFRESH_TOKEN"
