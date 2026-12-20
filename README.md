@@ -117,6 +117,10 @@ Errors are kept in a small local log (the last 20) so a report can include earli
 
 ### Making a release
 
+On github.com: **Releases → Draft a new release**, type a new tag such as `v1.3.0` (it must match `version` in `package.json`), target `main`, and click **Publish release**. The workflow builds and tests, then attaches both packages to that release within a few minutes.
+
+Or from the command line:
+
 ```bash
 npm version 1.3.1 --no-git-tag-version   # or edit "version" in package.json
 git commit -am "Release 1.3.1"

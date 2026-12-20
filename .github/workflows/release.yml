@@ -65,9 +65,14 @@ jobs:
         run: |
           FILES="dist/folio-pdf-chrome.zip dist/folio-pdf-firefox.xpi"
           if [ -f dist/folio-pdf-firefox-signed.xpi ]; then FILES="$FILES dist/folio-pdf-firefox-signed.xpi"; fi
-          gh release create "$GITHUB_REF_NAME" $FILES \
-            --title "Folio PDF $GITHUB_REF_NAME" \
-            --generate-notes
+          # If the release was already created on github.com, just attach the files to it.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $FILES --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $FILES \
+              --title "Folio PDF $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
 
       # Optional: upload to the Chrome Web Store. The item must already exist in the
       # developer dashboard (the first upload is manual). Activates when CWS_EXTENSION_ID,
