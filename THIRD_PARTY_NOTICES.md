@@ -5,7 +5,7 @@ Folio PDF bundles the following libraries in `src/lib` and `src/fonts`. Each kee
 | Component | Version | License | Location |
 |---|---|---|---|
 | [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | 2.11.1 | MIT | `src/lib/pdf-lib.min.js`, `src/lib/pdf-lib-LICENSE.md` |
-| [PDF.js](https://github.com/mozilla/pdf.js) (pdfjs-dist, legacy build) | 6.2.108 | Apache-2.0 | `src/lib/pdfjs/` |
+| [PDF.js](https://github.com/mozilla/pdf.js) (pdfjs-dist, legacy build) | 6.5.438 | Apache-2.0 | `src/lib/pdfjs/` |
 | PDF.js image decoders (OpenJPEG, JBIG2, QCMS) | bundled with PDF.js | see `src/lib/pdfjs/wasm/LICENSE_*` | `src/lib/pdfjs/wasm/` |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) | 7.0.0 | Apache-2.0 | `src/lib/ocr/` |
 | [tesseract.js-core](https://github.com/naptha/tesseract.js-core) | 7.0.0 | Apache-2.0 | `src/lib/ocr/core/` |
