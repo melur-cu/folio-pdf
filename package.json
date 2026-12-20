@@ -1,0 +1,34 @@
+{
+  "name": "folio-pdf",
+  "version": "1.2.0",
+  "description": "PDF tools that run entirely in your browser: merge, split, compress, OCR, convert, number, watermark and password-protect PDFs. Chrome and Firefox.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:chrome": "node scripts/build.mjs chrome",
+    "build:firefox": "node scripts/build.mjs firefox",
+    "vendor": "node scripts/vendor.mjs",
+    "lint:firefox": "npm run build:firefox && web-ext lint -s dist/firefox",
+    "test": "npm run build:chrome && node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
+    "@fontsource-variable/schibsted-grotesk": "5.3.1",
+    "@tesseract.js-data/deu": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
+    "@tesseract.js-data/ita": "1.0.0",
+    "@tesseract.js-data/por": "1.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
+    "jszip": "3.10.2",
+    "pdfjs-dist": "6.2.108",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0",
+    "web-ext": "^10.10.0"
+  },
+  "license": "MIT"
+}

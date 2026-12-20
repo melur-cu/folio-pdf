@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Folio PDF",
+  "short_name": "Folio",
+  "version": "1.2.0",
+  "description": "Merge, split, compress, OCR, convert, number, watermark and password-protect PDFs. Everything runs on your computer. Nothing is uploaded.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Open Folio PDF",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:"
+  },
+  "offline_enabled": true
+}
